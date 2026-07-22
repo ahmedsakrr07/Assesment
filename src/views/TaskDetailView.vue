@@ -51,13 +51,11 @@ const formattedDate = computed(() => {
           Back to Tasks
         </button>
 
-        <!-- Not Found -->
         <div v-if="!task && !store.isLoading" class="state-box">
           <p class="not-found">Task not found.</p>
           <button class="btn-back" @click="router.push('/')">Go Home</button>
         </div>
 
-        <!-- Task Detail Card -->
         <div v-else-if="task" class="detail-card">
 
           <div class="detail-header">
