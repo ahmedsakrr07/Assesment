@@ -590,43 +590,43 @@ body {
 
 /* SuccessModal.vue */
 .success-overlay {
-  @apply fixed inset-0 flex items-center justify-center z-[100] p-4;
-  background: rgba(0, 0, 0, 0.4);
+    @apply fixed inset-0 flex items-center justify-center z-[100] p-4;
+    background: rgba(0, 0, 0, 0.4);
 }
 
 .success-dialog {
-  @apply w-full max-w-[340px] rounded-xl flex flex-col items-center gap-4 p-8 text-center;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    @apply w-full max-w-[340px] rounded-xl flex flex-col items-center gap-4 p-8 text-center;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
 }
 
 .success-icon-wrap {
-  @apply w-20 h-20 flex items-center justify-center mb-1;
+    @apply w-20 h-20 flex items-center justify-center mb-1;
 }
 
 .success-svg-img {
-  @apply w-full h-full object-contain;
+    @apply w-full h-full object-contain;
 }
 
 .success-title {
-  @apply text-base font-bold;
-  color: var(--color-text);
-  font-family: var(--font-main);
+    @apply text-base font-bold;
+    color: var(--color-text);
+    font-family: var(--font-main);
 }
 
 .success-message {
-  @apply text-xs leading-relaxed;
-  color: var(--color-text-secondary);
-  font-family: var(--font-main);
+    @apply text-xs leading-relaxed;
+    color: var(--color-text-secondary);
+    font-family: var(--font-main);
 }
 
 .btn-success-done {
-  @apply w-full py-2 px-4 rounded-md border-none text-xs font-bold text-white cursor-pointer transition-colors duration-200;
-  background: #00a896; /* اللون الأخضر الهادئ للأيقونة والسكسس */
-  font-family: var(--font-main);
+    @apply w-full py-2 px-4 rounded-md border-none text-xs font-bold text-white cursor-pointer transition-colors duration-200;
+    background: #00a896;
+    font-family: var(--font-main);
 }
 
 .btn-success-done:hover {
-  background: #009081;
+    background: #009081;
 }

@@ -1,95 +1,121 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import type { Task, NewTask, TaskStatus } from '../types/task'
-
-const MOCK_TASKS: Task[] = [
-  { id: 1, title: 'Fix Login Bug', description: 'Resolve the authentication token expiry issue', status: 'pending', dueDate: '2026-08-01' },
-  { id: 2, title: 'Design Dashboard', description: 'Create wireframes for the new analytics dashboard', status: 'in-progress', dueDate: '2026-08-05' },
-  { id: 3, title: 'Write Unit Tests', description: 'Add Vitest coverage for the store layer', status: 'done', dueDate: '2026-07-20' },
-  { id: 4, title: 'Update API Docs', description: 'Document all new endpoints in Swagger', status: 'pending', dueDate: '2026-08-10' },
-  { id: 5, title: 'Code Review', description: 'Review PRs for the payment module', status: 'in-progress', dueDate: '2026-07-25' },
-]
+import { computed, ref } from 'vue'
+import type { NewTask, Task, TaskStatus } from '../types/task'
+import { taskService } from '../api/taskService'
 
 export const useTaskStore = defineStore('tasks', () => {
   const tasks = ref<Task[]>([])
   const isLoading = ref(false)
   const error = ref<string | null>(null)
+
   const searchQuery = ref('')
   const statusFilter = ref<TaskStatus | 'all'>('all')
 
+  const nextId = ref(1)
+
   const filteredTasks = computed(() => {
+    const query = searchQuery.value.trim().toLowerCase()
+
     return tasks.value.filter(task => {
       const matchesSearch = task.title
         .toLowerCase()
-        .includes(searchQuery.value.toLowerCase())
+        .includes(query)
 
       const matchesStatus =
-        statusFilter.value === 'all' || task.status === statusFilter.value
+        statusFilter.value === 'all' ||
+        task.status === statusFilter.value
 
       return matchesSearch && matchesStatus
     })
   })
 
   async function fetchTasks() {
-    if (tasks.value.length > 0) return
+    if (isLoading.value || tasks.value.length > 0) return
 
     isLoading.value = true
     error.value = null
+
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      tasks.value = await taskService.fetchTasks()
 
-      const response = await fetch('https://jsonplaceholder.typicode.com/todos?_limit=5')
-      if (!response.ok) throw new Error('API server returned error')
-
-      const data = await response.json()
-      tasks.value = data.map((todo: any, index: number) => {
-        const status: TaskStatus = todo.completed ? 'done' : (index % 2 === 0 ? 'in-progress' : 'pending')
-        const futureDate = new Date()
-        futureDate.setDate(futureDate.getDate() + (index + 2))
-        const dueDate = futureDate.toISOString().split('T')[0]
-
-        return {
-          id: todo.id,
-          title: todo.title,
-          description: `This task was dynamically fetched from JSONPlaceholder API (Todo ID: ${todo.id}).`,
-          status,
-          dueDate,
-        }
-      })
+      nextId.value =
+        Math.max(...tasks.value.map(task => task.id), 0) + 1
     } catch (err) {
-      console.warn('API fetch failed. Falling back to local mock data...', err)
-      tasks.value = MOCK_TASKS
-      error.value = null
+      console.error(err)
+
+      error.value =
+        err instanceof Error
+          ? err.message
+          : 'Failed to fetch tasks'
     } finally {
       isLoading.value = false
     }
   }
 
-  function addTask(newTask: NewTask) {
-    const id = tasks.value.length > 0
-      ? Math.max(...tasks.value.map(t => t.id)) + 1
-      : 1
-    tasks.value.push({ id, ...newTask })
-  }
+  async function addTask(newTask: NewTask) {
+    try {
+      const id = await taskService.createTask(newTask)
 
-  function updateTask(id: number, updates: Partial<NewTask>) {
-    const index = tasks.value.findIndex(t => t.id === id)
-    if (index !== -1) {
-      tasks.value[index] = { ...tasks.value[index], ...updates }
+      tasks.value.push({
+        id,
+        ...newTask,
+      })
+    } catch (err) {
+      console.error(err)
+
+      tasks.value.push({
+        id: nextId.value++,
+        ...newTask,
+      })
     }
   }
 
-  function deleteTask(id: number) {
-    tasks.value = tasks.value.filter(t => t.id !== id)
+  async function updateTask(id: number, updates: Partial<NewTask>) {
+    const task = tasks.value.find(t => t.id === id)
+
+    if (!task) return
+
+    const previousTask = { ...task }
+
+    Object.assign(task, updates)
+
+    try {
+      await taskService.updateTask(id, updates)
+    } catch (err) {
+      console.error(err)
+
+      Object.assign(task, previousTask)
+    }
+  }
+
+  async function deleteTask(id: number) {
+    const index = tasks.value.findIndex(t => t.id === id)
+
+    if (index === -1) return
+
+    const deletedTask = tasks.value[index]
+
+    tasks.value.splice(index, 1)
+
+    try {
+      await taskService.deleteTask(id)
+    } catch (err) {
+      console.error(err)
+
+      tasks.value.splice(index, 0, deletedTask)
+    }
   }
 
   return {
     tasks,
     isLoading,
     error,
+
     searchQuery,
     statusFilter,
+
     filteredTasks,
+
     fetchTasks,
     addTask,
     updateTask,

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+
 import { useTaskStore } from '../stores/taskStore'
 import type { Task, NewTask } from '../types/task'
 
@@ -12,27 +14,61 @@ import TaskForm from '../components/TaskForm.vue'
 import DeleteConfirm from '../components/DeleteConfirm.vue'
 import SuccessModal from '../components/SuccessModal.vue'
 
-const props = defineProps<{ isDark: boolean }>()
-const emit = defineEmits<{ toggleTheme: [] }>()
+defineProps<{
+  isDark: boolean
+}>()
+
+const emit = defineEmits<{
+  toggleTheme: []
+}>()
 
 const store = useTaskStore()
 const router = useRouter()
+
+const {
+  tasks,
+  filteredTasks,
+  isLoading,
+  error,
+} = storeToRefs(store)
 
 const isFormOpen = ref(false)
 const isDeleteOpen = ref(false)
 const isSuccessOpen = ref(false)
 
-const editingTask = ref<Task | undefined>(undefined)
+const editingTask = ref<Task>()
 const deletingTask = ref<{ id: number; title: string } | null>(null)
 
-const successTitle = ref('')
-const successMessage = ref('')
+const success = ref({
+  title: '',
+  message: '',
+})
 
-onMounted(() => store.fetchTasks())
+const SUCCESS_MESSAGES = {
+  create: {
+    title: 'Task Created Successfully!',
+    message: 'A new task has been created successfully.',
+  },
+
+  update: {
+    title: 'Task Updated Successfully!',
+    message: 'The task details have been updated successfully.',
+  },
+
+  delete: {
+    title: 'Task Deleted Successfully!',
+    message: 'The task has been deleted successfully.',
+  },
+}
+
+onMounted(store.fetchTasks)
 
 function showSuccess(title: string, message: string) {
-  successTitle.value = title
-  successMessage.value = message
+  success.value = {
+    title,
+    message,
+  }
+
   isSuccessOpen.value = true
 }
 
@@ -47,37 +83,61 @@ function openEditTask(task: Task) {
 }
 
 function openDeleteTask(id: number) {
-  const task = store.tasks.find(t => t.id === id)
-  if (task) {
-    deletingTask.value = { id: task.id, title: task.title }
-    isDeleteOpen.value = true
+  const task = tasks.value.find(t => t.id === id)
+
+  if (!task) return
+
+  deletingTask.value = {
+    id: task.id,
+    title: task.title,
   }
+
+  isDeleteOpen.value = true
 }
 
-function handleSave(data: NewTask) {
-  if (editingTask.value) {
-    store.updateTask(editingTask.value.id, data)
-    showSuccess('Task Updated Successfully!', 'The task details have been updated successfully.')
+function openTask(id: number) {
+  router.push(`/task/${id}`)
+}
+
+async function handleSave(data: NewTask) {
+  const isEditing = !!editingTask.value
+
+  if (isEditing) {
+    await store.updateTask(editingTask.value!.id, data)
+
+    showSuccess(
+      SUCCESS_MESSAGES.update.title,
+      SUCCESS_MESSAGES.update.message
+    )
   } else {
-    store.addTask(data)
-    showSuccess('Task Created Successfully!', 'A new task has been created successfully.')
+    await store.addTask(data)
+
+    showSuccess(
+      SUCCESS_MESSAGES.create.title,
+      SUCCESS_MESSAGES.create.message
+    )
   }
+
   isFormOpen.value = false
 }
 
-function handleDelete() {
-  if (deletingTask.value) {
-    store.deleteTask(deletingTask.value.id)
-    showSuccess('Task Deleted Successfully!', 'The task has been deleted successfully.')
-    isDeleteOpen.value = false
-    deletingTask.value = null
-  }
+async function handleDelete() {
+  if (!deletingTask.value) return
+
+  await store.deleteTask(deletingTask.value.id)
+
+  showSuccess(
+    SUCCESS_MESSAGES.delete.title,
+    SUCCESS_MESSAGES.delete.message
+  )
+
+  isDeleteOpen.value = false
+  deletingTask.value = null
 }
 </script>
 
 <template>
   <div class="page">
-
     <AppHeader
       :is-dark="isDark"
       @toggle-theme="emit('toggleTheme')"
@@ -88,37 +148,61 @@ function handleDelete() {
 
     <main class="main-content">
       <div class="container">
+        <div v-if="error" class="state-box error-box">
+          <p>{{ error }}</p>
 
-        <div v-if="store.error" class="state-box error-box">
-          <p>{{ store.error }}</p>
-          <button class="btn-retry" @click="store.fetchTasks()">Try Again</button>
+          <button
+            class="btn-retry"
+            @click="store.fetchTasks()"
+          >
+            Try Again
+          </button>
         </div>
 
-        <AppSkeleton v-else-if="store.isLoading" :count="6" />
+        <AppSkeleton
+          v-else-if="isLoading"
+          :count="6"
+        />
 
         <div
-          v-else-if="store.filteredTasks.length === 0"
+          v-else-if="!filteredTasks.length"
           class="state-box empty-box"
         >
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="empty-icon">
+          <svg
+            width="48"
+            height="48"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            class="empty-icon"
+          >
             <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
             <rect x="9" y="3" width="6" height="4" rx="1"/>
           </svg>
-          <p class="empty-title">No tasks found</p>
-          <p class="empty-sub">Try adjusting your search or filter, or add a new task.</p>
+
+          <p class="empty-title">
+            No tasks found
+          </p>
+
+          <p class="empty-sub">
+            Try adjusting your search or filter, or add a new task.
+          </p>
         </div>
 
-        <div v-else class="task-grid">
+        <div
+          v-else
+          class="task-grid"
+        >
           <TaskCard
-            v-for="task in store.filteredTasks"
+            v-for="task in filteredTasks"
             :key="task.id"
             :task="task"
             @edit="openEditTask"
             @delete="openDeleteTask"
-            @click="router.push(`/task/${task.id}`)"
+            @click="openTask(task.id)"
           />
         </div>
-
       </div>
     </main>
 
@@ -138,12 +222,9 @@ function handleDelete() {
 
     <SuccessModal
       :is-open="isSuccessOpen"
-      :title="successTitle"
-      :message="successMessage"
+      :title="success.title"
+      :message="success.message"
       @close="isSuccessOpen = false"
     />
-
   </div>
 </template>
-
-
